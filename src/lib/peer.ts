@@ -1,36 +1,20 @@
-export type MediaKind = 'screen' | 'camera';
+import type {
+  Capabilities,
+  DeviceSnapshot,
+  FsEntry,
+  MediaKind,
+  PeerControl,
+  ReceivedFile,
+  RemoteInput,
+  TransferMeta,
+} from './protocol';
 
-export interface DeviceInfo {
-  name: string;
-  platform: string;
-  browser: string;
-  screen: string;
-  language: string;
-  timezone: string;
-}
-
-export type PeerControl =
-  | { type: 'hello'; device: DeviceInfo }
-  | { type: 'chat'; id: string; text: string; at: number }
-  | { type: 'media'; video: MediaKind | null; audio: boolean }
-  | { type: 'file-start'; id: string; name: string; size: number; mime: string }
-  | { type: 'file-end'; id: string }
-  | { type: 'file-cancel'; id: string; reason?: string }
-  | { type: 'ping'; at: number }
-  | { type: 'pong'; at: number };
+export type { MediaKind, PeerControl, ReceivedFile, DeviceSnapshot };
 
 export type SignalPayload =
   | { kind: 'offer'; sdp: RTCSessionDescriptionInit }
   | { kind: 'answer'; sdp: RTCSessionDescriptionInit }
   | { kind: 'ice'; candidate: RTCIceCandidateInit };
-
-export interface ReceivedFile {
-  id: string;
-  name: string;
-  size: number;
-  mime: string;
-  url: string;
-}
 
 export interface PeerHandlers {
   onSignal: (payload: SignalPayload) => void;
@@ -53,17 +37,19 @@ interface InboundFile {
   name: string;
   size: number;
   mime: string;
+  purpose: TransferMeta['purpose'];
+  path?: string;
   received: number;
   parts: BlobPart[];
 }
 
 /**
- * A single WebRTC session between two devices.
+ * One WebRTC session between the sharing device and the controller.
  *
- * The host is the offerer: it opens one data channel and two transceivers
- * (video + audio) so that screen/camera/microphone can be swapped later with
+ * The host is the offerer: one data channel plus two transceivers
+ * (video + audio) so screen, camera and microphones can be swapped later with
  * `replaceTrack`, without renegotiation. The guest answers and adopts the
- * offered transceivers for its own outgoing media.
+ * offered transceivers for its own outgoing media (talk-back).
  */
 export class PeerSession {
   readonly pc: RTCPeerConnection;
@@ -83,21 +69,17 @@ export class PeerSession {
     this.pc = new RTCPeerConnection({ iceServers, bundlePolicy: 'max-bundle' });
 
     this.pc.onicecandidate = (event) => {
-      if (event.candidate) {
-        this.handlers.onSignal({ kind: 'ice', candidate: event.candidate.toJSON() });
-      }
+      if (event.candidate) this.handlers.onSignal({ kind: 'ice', candidate: event.candidate.toJSON() });
     };
 
     this.pc.ontrack = (event) => {
-      const existing = this.remoteStream.getTracks().find((track) => track.id === event.track.id);
-      if (!existing) this.remoteStream.addTrack(event.track);
+      if (!this.remoteStream.getTracks().some((track) => track.id === event.track.id)) {
+        this.remoteStream.addTrack(event.track);
+      }
       this.handlers.onRemoteStream(this.remoteStream);
     };
 
-    this.pc.onconnectionstatechange = () => {
-      this.handlers.onStateChange(this.pc.connectionState);
-    };
-
+    this.pc.onconnectionstatechange = () => this.handlers.onStateChange(this.pc.connectionState);
     this.pc.ondatachannel = (event) => this.attachChannel(event.channel);
 
     if (initiator) {
@@ -172,14 +154,14 @@ export class PeerSession {
         return;
       }
       if (message.type === 'file-start') {
-        if (this.inbound) {
-          this.handlers.onFileFailed(this.inbound.id, 'Transfer was interrupted by a new file.');
-        }
+        if (this.inbound) this.handlers.onFileFailed(this.inbound.id, 'Transfer was interrupted by a new file.');
         this.inbound = {
           id: message.id,
           name: message.name,
           size: message.size,
           mime: message.mime || 'application/octet-stream',
+          purpose: message.purpose,
+          path: message.path,
           received: 0,
           parts: [],
         };
@@ -196,6 +178,8 @@ export class PeerSession {
             size: blob.size,
             mime: inbound.mime,
             url: URL.createObjectURL(blob),
+            purpose: inbound.purpose,
+            path: inbound.path,
           });
           this.inbound = null;
         }
@@ -237,7 +221,7 @@ export class PeerSession {
     }
   }
 
-  async sendFile(id: string, file: File): Promise<void> {
+  async sendFile(id: string, file: File, meta: TransferMeta = {}): Promise<void> {
     const channel = this.channel;
     if (!channel || channel.readyState !== 'open') throw new Error('Data channel is not open');
 
@@ -247,13 +231,14 @@ export class PeerSession {
       name: file.name,
       size: file.size,
       mime: file.type || 'application/octet-stream',
+      purpose: meta.purpose ?? 'share',
+      path: meta.path,
     });
 
     let offset = 0;
     while (offset < file.size) {
       if (this.destroyed) throw new Error('Session closed');
-      const slice = file.slice(offset, offset + CHUNK_SIZE);
-      const buffer = await slice.arrayBuffer();
+      const buffer = await file.slice(offset, offset + CHUNK_SIZE).arrayBuffer();
       await this.drain();
       if (channel.readyState !== 'open') throw new Error('Data channel closed mid-transfer');
       channel.send(buffer);
@@ -284,3 +269,5 @@ export class PeerSession {
     }
   }
 }
+
+export type { Capabilities, FsEntry, RemoteInput };
