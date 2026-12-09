@@ -535,6 +535,9 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
       case 'notice':
         log(message.level === 'warn' ? 'warn' : 'info', message.text);
         return;
+      case 'input':
+        applyRemoteInput(message.event);
+        return;
       case 'revoke':
         log('warn', 'The other device ended access.');
         closeEverything(false);
@@ -904,7 +907,7 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
     });
   }
 
-  function disconnectFolder() {
+  async function disconnectFolder() {
     directoryRef.current = null;
     setFolderName(null);
     log('info', 'Folder access removed.');
@@ -927,7 +930,7 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
     if (!peer) throw new Error('No active session.');
     const id = makeId();
     setTransfers((prev) => [
-      { id, name: file.name, size: file.size, progress: 0, direction: 'out', state: 'active' },
+      { id, name: file.name, size: file.size, progress: 0, direction: 'out' as const, state: 'active' as const },
       ...prev,
     ].slice(0, 20));
     await peer.sendFile(id, file);
@@ -977,7 +980,7 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
     if (!peer) throw new Error('No active session.');
     const id = makeId();
     setTransfers((prev) => [
-      { id, name: file.name, size: file.size, progress: 0, direction: 'out', state: 'active' },
+      { id, name: file.name, size: file.size, progress: 0, direction: 'out' as const, state: 'active' as const },
       ...prev,
     ].slice(0, 20));
     await peer.sendFile(id, file, { purpose: 'upload', path });
