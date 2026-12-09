@@ -883,11 +883,11 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
     log('good', 'Talk-back is live.');
   }
 
-  function stopTalk() {
+  async function stopTalk() {
     talkStreamRef.current?.getTracks().forEach((track) => track.stop());
     talkStreamRef.current = null;
     setTalking(false);
-    void peerRef.current?.setAudioTrack(null);
+    await peerRef.current?.setAudioTrack(null);
     log('info', 'Talk-back stopped.');
   }
 
