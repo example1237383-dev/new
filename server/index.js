@@ -1,4 +1,5 @@
 import express from 'express';
+import QRCode from 'qrcode';
 import { WebSocketServer } from 'ws';
 import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
@@ -131,7 +132,27 @@ export function createAppServer() {
     });
   });
 
-  app.get('/api/ice', (_req, res) => {
+  app.get('/api/qr', async (req, res) => {
+  const data = String(req.query.data ?? '').slice(0, 512);
+  if (!data) {
+    res.status(400).json({ error: 'data_required' });
+    return;
+  }
+  try {
+    const svg = await QRCode.toString(data, {
+      type: 'svg',
+      margin: 1,
+      width: 320,
+      errorCorrectionLevel: 'M',
+      color: { dark: '#03050f', light: '#ffffff' },
+    });
+    res.set('Cache-Control', 'no-store').type('image/svg+xml').send(svg);
+  } catch {
+    res.status(500).json({ error: 'qr_failed' });
+  }
+});
+
+app.get('/api/ice', (_req, res) => {
     res.json({ iceServers: iceServers(), ttlSeconds: 600 });
   });
 
