@@ -1,8 +1,22 @@
+export interface GuestPreview {
+  caps?: Record<string, boolean>;
+  device?: {
+    name?: string;
+    platform?: string;
+    browser?: string;
+    screen?: string;
+    language?: string;
+    timezone?: string;
+  };
+}
+
 export type ServerMessage =
   | { t: 'room'; token: string; expiresAt: number }
   | { t: 'joined'; role: 'guest' }
-  | { t: 'peer-joined' }
+  | { t: 'peer-joined'; guest?: GuestPreview }
   | { t: 'peer-left' }
+  | { t: 'approved'; caps?: Record<string, boolean> }
+  | { t: 'denied'; reason?: string }
   | { t: 'signal'; data: unknown }
   | { t: 'error'; code: string; message: string }
   | { t: 'expired' }
