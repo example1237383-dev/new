@@ -38,6 +38,27 @@ function iceServers() {
   return servers;
 }
 
+const CAPABILITY_KEYS = ['screen', 'control', 'files', 'clipboard', 'camera', 'mic', 'device', 'actions'];
+
+function sanitizeCaps(input) {
+  const caps = {};
+  for (const key of CAPABILITY_KEYS) caps[key] = Boolean(input && input[key]);
+  return caps;
+}
+
+function sanitizeDevice(input) {
+  const text = (value) => (typeof value === 'string' ? value.slice(0, 120) : '');
+  const source = input && typeof input === 'object' ? input : {};
+  return {
+    name: text(source.name),
+    platform: text(source.platform),
+    browser: text(source.browser),
+    screen: text(source.screen),
+    language: text(source.language),
+    timezone: text(source.timezone),
+  };
+}
+
 function createToken() {
   return randomBytes(24).toString('base64url');
 }
@@ -233,7 +254,28 @@ export function createAppServer() {
           room.guest = socket;
           socket.state = { ...state, token, role: 'guest' };
           send(socket, { t: 'joined', role: 'guest' });
-          send(room.host, { t: 'peer-joined' });
+          send(room.host, {
+            t: 'peer-joined',
+            guest: { caps: sanitizeCaps(message.caps), device: sanitizeDevice(message.device) },
+          });
+          break;
+        }
+
+        case 'approve': {
+          const room = rooms.get(state.token);
+          if (!room || state.role !== 'host' || !room.guest) {
+            send(socket, { t: 'error', code: 'not_paired', message: 'No device is waiting for approval.' });
+            return;
+          }
+          send(room.guest, { t: 'approved', caps: sanitizeCaps(message.caps) });
+          break;
+        }
+
+        case 'deny': {
+          const room = rooms.get(state.token);
+          if (!room || state.role !== 'host' || !room.guest) return;
+          const reason = typeof message.reason === 'string' ? message.reason.slice(0, 200) : '';
+          send(room.guest, { t: 'denied', reason });
           break;
         }
 
