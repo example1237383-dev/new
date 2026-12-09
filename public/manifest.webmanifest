@@ -1,0 +1,22 @@
+{
+  "name": "PHONE CONNECT — Two Devices. One Secure Connection.",
+  "short_name": "Phone Connect",
+  "description": "Pair two devices with a QR code and run an encrypted remote-access session with approved screen, control, file, clipboard, camera, microphone and action access.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#03050f",
+  "theme_color": "#03050f",
+  "categories": ["utilities", "productivity"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "Share this device", "url": "/?mode=host" },
+    { "name": "Join with a link", "url": "/?mode=join" }
+  ]
+}
