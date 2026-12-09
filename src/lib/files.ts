@@ -23,8 +23,9 @@ export function canPickDirectory(): boolean {
 }
 
 export async function pickDirectory(): Promise<FileSystemDirectoryHandle | null> {
-  if (!canPickDirectory()) return null;
-  const handle = await window.showDirectoryPicker({ mode: 'readwrite', id: 'phone-connect-files' });
+  const picker = window.showDirectoryPicker;
+  if (typeof picker !== 'function') return null;
+  const handle = await picker.call(window, { mode: 'readwrite', id: 'phone-connect-files' });
   return handle ?? null;
 }
 

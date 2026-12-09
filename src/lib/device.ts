@@ -1,4 +1,4 @@
-import type { DeviceInfo } from './peer';
+import type { DeviceSnapshot } from './protocol';
 
 function browserName(ua: string): string {
   if (/Edg\//.test(ua)) return 'Edge';
@@ -20,7 +20,7 @@ function platformName(ua: string, fallback: string): string {
   return fallback || 'Unknown';
 }
 
-export function detectDevice(): DeviceInfo {
+export function detectDevice(): DeviceSnapshot {
   const ua = navigator.userAgent;
   const platform = platformName(ua, navigator.platform);
   const browser = browserName(ua);
